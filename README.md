@@ -2,10 +2,12 @@
 
 **FPS multijoueur 1 contre 1, style cartoon 3D, jouable directement dans le navigateur.**
 
-Deux joueurs s'affrontent dans une usine de jouets abandonnée. Le premier à remporter
-**5 manches** gagne le match. Aucune installation pour les joueurs : un lien suffit.
+Deux joueurs s'affrontent dans une arène miniature au choix : usine de jouets, ville,
+base spatiale ou désert. Le premier à remporter **5 manches** gagne le match. Aucune
+installation pour les joueurs : un lien suffit.
 
 - Salles privées avec un **code de 6 caractères** (2 joueurs maximum)
+- **4 arènes** jouables, choisies dans le salon avant la partie
 - **5 armes** : pistolet, fusil d'assaut, fusil à pompe, sniper et lance-roquettes avec dégâts de zone
 - **Serveur autoritaire** (simulation à 60 Hz, 20 instantanés réseau/s) : tirs, munitions, rechargements, dégâts et déplacements sont vérifiés par le serveur
 - Prédiction locale (déplacements **et** tirs), réconciliation et interpolation côté client : le marqueur de touche s'affiche sans attendre le réseau
@@ -71,7 +73,10 @@ Le serveur Express sert alors le jeu **et** les WebSockets sur le même port.
 1. **CRÉER UNE SALLE** : choisissez un pseudo, un code de 6 caractères s'affiche.
 2. Envoyez le code (ou le lien, bouton *COPIER LE LIEN*) à votre adversaire.
 3. Il clique sur **REJOINDRE UNE SALLE** et saisit le code (le lien pré-remplit le code).
-4. Les deux joueurs cliquent sur **PRÊT !** : compte à rebours de 3 secondes, puis combat.
+4. Dans le salon, l'un ou l'autre choisit l'**arène** (l'arène choisie s'affiche en
+   fond). Changer d'arène remet les deux joueurs « pas prêts », pour que personne ne
+   lance une partie sur une arène qu'il n'a pas vue.
+5. Les deux joueurs cliquent sur **PRÊT !** : compte à rebours de 3 secondes, puis combat.
 
 Le bouton **JOUER** propose les deux choix à la suite : créer une salle ou saisir un code.
 
@@ -90,6 +95,18 @@ Le bouton **JOUER** propose les deux choix à la suite : créer une salle ou sai
 Les touches sont lues par **position physique** : ZQSD sur un clavier AZERTY
 correspond automatiquement à WASD sur un clavier QWERTY.
 
+### Arènes
+
+| Arène | Ambiance | Points clés |
+|---|---|---|
+| **Usine de jouets** | Entrepôt abandonné, tapis roulants, presse animée | Passerelle surélevée, entrepôts creux, wagons du train jouet |
+| **Ville miniature** | Avenue, mairie à horloge, voitures, arbres | Passerelles piétonnes au-dessus de l'avenue, toit de la boulangerie, échafaudage du chantier, ruelle derrière l'hôtel |
+| **Base spatiale** | Station en orbite, étoiles, planète à anneaux | Réacteur central animé, laboratoire à toit accessible, passerelle le long de la coque, rampe de lancement |
+| **Arène désertique** | Canyon, mesas, oasis | Pyramide à gradins et obélisque, ruines, tour de guet, arche rocheuse |
+
+Toutes les arènes sont **symétriques** (aucun camp avantagé) et un obstacle central
+empêche de voir l'adversaire depuis la zone d'apparition.
+
 ### Règles
 
 - 100 points de vie par joueur, munitions rechargées à chaque manche.
@@ -98,7 +115,8 @@ correspond automatiquement à WASD sur un clavier QWERTY.
   (égalité parfaite : aucun point).
 - Deux éliminations au même instant donnent une égalité (aucun point).
 - Premier à **5 manches** gagnées. Ensuite : **REVANCHE** (les deux joueurs doivent
-  accepter) ou **QUITTER**.
+  accepter, même arène), **CHANGER D'ARÈNE** (retour au salon des deux joueurs) ou
+  **QUITTER**.
 - Déconnexion : la partie se met en pause et le joueur dispose de **30 secondes** pour
   revenir (rechargement de la page compris). Au-delà, il perd par abandon.
 - Quitter volontairement la partie compte comme un abandon. Le joueur restant peut
@@ -160,12 +178,18 @@ Le fichier `.env` est exclu de Git et de l'archive ZIP.
 npm test
 ```
 
-**28 tests** (Vitest), dont de vraies parties jouées par des robots connectés en
+**43 tests** (Vitest), dont de vraies parties jouées par des robots connectés en
 Socket.IO à un vrai serveur :
 
 - **Simulation partagée** : vitesses de marche et de course, gravité, saut, collisions
   avec les murs, armes semi-automatiques, rechargement, changement d'arme, dégâts selon
-  la distance, hitbox tête et corps, dispersion des tirs déterministe.
+  la distance, hitbox tête et corps, dispersion des tirs déterministe, montée des
+  rampes sans perte de vitesse.
+- **Arènes** (les 4) : symétrie parfaite, aucune ligne de vue entre les zones
+  d'apparition, apparitions libres et au sol, et **exploration automatique** de toute
+  l'arène avec la vraie simulation de déplacement (on vérifie que plus de 60 % du sol
+  est accessible et que chaque position haute — toits, passerelles, tours — est
+  atteignable des deux côtés).
 - **Sécurité** : codes de salle, nettoyage des pseudos, validation des paquets
   d'entrées, limitation de débit, contrôle des origines, compteur de connexions par IP.
 - **Intégration** : `/health`, origine refusée, création et jonction de salle, code
@@ -174,13 +198,18 @@ Socket.IO à un vrai serveur :
   revanche, déconnexion puis reconnexion, double connexion (ancien onglet remplacé),
   abandon, nouvel adversaire dans la salle libérée, anti-triche (vitesse de
   déplacement et cadence de tir impossibles rejetées), et vérification que le client
-  calcule exactement les mêmes plombs que le serveur pour un tir de fusil à pompe.
+  calcule exactement les mêmes plombs que le serveur pour un tir de fusil à pompe,
+  choix de l'arène (refusé pendant un match, identifiant inconnu rejeté, « prêt »
+  annulé chez les deux joueurs) et retour au salon après un match pour en choisir une
+  autre.
 
 ### Test de bout en bout dans le navigateur (facultatif)
 
 Ce test pilote deux navigateurs Chromium réels : menu, création de salle, code
-invalide, 3ᵉ joueur refusé, prêt, Pointer Lock, déplacements synchronisés, tir,
-rechargement, pause, abandon et écran de victoire. Des captures d'écran sont
+invalide, 3ᵉ joueur refusé, choix de l'arène synchronisé entre les deux navigateurs
+(la partie se joue ensuite dans la ville miniature), prêt, Pointer Lock, déplacements synchronisés, tir,
+rechargement, pause, abandon, écran de victoire, puis retour au salon avec
+« CHANGER D'ARÈNE » et choix de l'arène désertique. Des captures d'écran sont
 enregistrées dans `e2e-screenshots/`.
 
 ```bash
@@ -285,7 +314,7 @@ duel-zone/
 │       │   ├── Camera.ts      Caméra FPS, recul, secousses, caméras de menu
 │       │   ├── Weapons.ts     Modèles d'armes et vue à la première personne
 │       │   ├── Physics.ts     Monde physique Rapier côté client
-│       │   ├── Maps.ts        Construction 3D de la carte (géométrie fusionnée)
+│       │   ├── Maps.ts        Construction 3D des arènes selon leur style (géométrie fusionnée, ciel, décors)
 │       │   ├── Effects.ts     Particules, traînées, impacts, explosions
 │       │   ├── Characters.ts  Personnages cartoon animés
 │       │   ├── Materials.ts   Matériaux toon, contours, textures procédurales
@@ -308,7 +337,7 @@ duel-zone/
 │   ├── constants/             Règles du jeu (game.ts) et armes (weapons.ts)
 │   ├── types/protocol.ts      Protocole réseau typé
 │   ├── sim/                   Simulation déterministe partagée (mouvement, armes, hitbox, physique)
-│   └── maps/                  Définition des cartes (usine de jouets) et registre
+│   └── maps/                  Les 4 arènes, outils de construction (builders.ts) et registre
 ├── tests/                     Tests Vitest + robot client
 ├── scripts/                   Build serveur, test navigateur, création du ZIP
 ├── render.yaml                Blueprint Render
@@ -381,10 +410,20 @@ duel-zone/
 ## 12. Ajouter une carte ou une arme
 
 **Carte** : créez `shared/maps/maCarte.ts` qui exporte un `MapDef` (blocs, rampes,
-décor, paires d'apparition, thème de couleurs), puis ajoutez-le au registre `MAPS` de
-`shared/maps/index.ts`. Le serveur (collisions) et le client (rendu) utilisent la même
-définition. Les cartes prévues (ville miniature, base spatiale, désert) sont listées
-dans `PLANNED_MAPS`.
+décor, marquages au sol, paires d'apparition, thème de couleurs, `style` et point de
+vue du menu `showcase`), puis ajoutez-le à `MAP_LIST` dans `shared/maps/index.ts`.
+Elle apparaît alors automatiquement dans le salon. Le serveur (collisions) et le
+client (rendu) utilisent la même définition.
+
+- `shared/maps/builders.ts` fournit les briques : `enclosure` (sol + murs + murs
+  invisibles), `ramp`, `hollowBuilding` (bâtiment creux avec portes et toit
+  accessible), `rail`, et `symmetric` qui crée la moitié opposée de la carte par
+  symétrie centrale.
+- Le `style` (`factory`, `city`, `space`, `desert`) choisit les textures, le ciel et
+  les décors lointains dans `client/src/game/Maps.ts`.
+- `npm test` vérifie automatiquement la nouvelle carte (symétrie, lignes de vue,
+  apparitions, accessibilité). Pour ses positions hautes, ajoutez-les à `HIGH_POINTS`
+  dans `tests/maps.test.ts`.
 
 **Arme** : ajoutez une entrée dans `WEAPONS` (`shared/constants/weapons.ts`) avec ses
 statistiques, puis son modèle 3D dans `client/src/game/Weapons.ts` et son son dans
@@ -392,8 +431,9 @@ statistiques, puis son modèle 3D dans `client/src/game/Weapons.ts` et son son d
 
 ## 13. Limites connues
 
-- Une seule carte jouable pour l'instant (l'usine de jouets) ; l'architecture est prête
-  pour les suivantes.
+- L'arène se choisit dans le salon : elle ne change pas pendant un match. Après le
+  match, **REVANCHE** rejoue la même arène et **CHANGER D'ARÈNE** ramène les deux
+  joueurs au salon.
 - Pas de matchmaking public : on joue entre amis avec un code.
 - Les salles sont perdues si le serveur redémarre (redéploiement ou mise en veille sur
   le plan gratuit de Render).
